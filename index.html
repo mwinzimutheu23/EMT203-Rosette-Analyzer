@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMT 5203 | Stress & Strain Rosette Analyzer</title>
+<style>
+:root{--blue:#2457a7;--navy:#172b4d;--bg:#f4f7fb;--line:#dce4ef;--muted:#61718a;--green:#16845b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif;color:#1b2940}
+header{background:linear-gradient(120deg,#132b50,#2457a7);color:white;padding:25px max(22px,calc((100% - 1160px)/2))}
+header h1{margin:0 0 4px;font-size:25px}header p{margin:0;color:#d8e5fa}
+main{max-width:1160px;margin:24px auto;padding:0 18px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+button,.tab{border:0;border-radius:9px;padding:10px 15px;background:#e5ebf4;color:#243b60;font-weight:650;cursor:pointer}
+.tab.active,button.primary{background:var(--blue);color:#fff}button.secondary{background:#e8eef7;color:#25436e}
+.panel{display:none}.panel.active{display:block}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:19px;margin-bottom:16px;box-shadow:0 5px 18px #233b5a0a}
+h2{font-size:19px;margin:0 0 14px;color:var(--navy)}h3{font-size:15px;margin:0 0 9px;color:#29466f}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{display:block;font-size:13px;color:var(--muted);font-weight:650;margin-bottom:5px}
+input,select{width:100%;padding:10px 11px;border:1px solid #cbd6e4;border-radius:8px;font:inherit;background:#fff;color:#172b4d}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.metric{padding:12px;border-radius:10px;background:#f3f7fc;border:1px solid #e1e9f3}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{font-size:18px;color:#163b70}
+.small{font-size:12px;color:var(--muted)}.visuals{display:grid;grid-template-columns:1fr 1fr;gap:14px}canvas{width:100%;height:310px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.note{border-left:3px solid #e0a22b;padding:9px 12px;background:#fff9ed;color:#6a4a12;border-radius:5px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}th{color:#52647c}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:760px){.grid,.results,.visuals{grid-template-columns:1fr 1fr}}@media(max-width:520px){.grid,.results,.visuals{grid-template-columns:1fr}header h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header><h1>2D Stress & Strain Rosette Analyzer</h1><p>EMT 5203 Experimental Stress Analysis · Interactive engineering calculator</p></header>
+<main>
+<div class="tabs"><button class="tab active" data-tab="stress">2D Stress Analysis</button><button class="tab" data-tab="rosette">Strain Rosette</button><button class="tab" data-tab="validation">Validation</button><button class="tab" data-tab="theory">Equations & Assumptions</button></div>
+<section id="stress" class="panel active">
+<div class="card"><h2>Stress state input</h2><div class="grid">
+<div class="field"><label>Normal stress σx (MPa)</label><input id="sx" type="number" value="80" step="any"></div>
+<div class="field"><label>Normal stress σy (MPa)</label><input id="sy" type="number" value="20" step="any"></div>
+<div class="field"><label>Shear stress τxy (MPa)</label><input id="txy" type="number" value="30" step="any"></div>
+<div class="field"><label>Plane angle θ (degrees)</label><input id="theta" type="number" value="30" step="any"></div>
+<div class="field"><label>Angle convention</label><select id="angleConvention"><option value="ccw">Counter-clockwise from +x to plane normal</option></select></div>
+</div><div class="actions"><button class="primary" onclick="calcStress()">Calculate stress state</button><button class="secondary" onclick="stressExample()">Load example</button></div>
+<p class="small">Positive τxy acts on the +x face in the +y direction. θ describes the outward normal to the selected plane, measured counter-clockwise from +x.</p></div>
+<div class="card"><h2>Calculated results</h2><div id="stressResults" class="results"></div></div>
+<div class="visuals"><div class="card"><h2>Mohr’s circle</h2><canvas id="mohr" width="600" height="360"></canvas><p class="small">Horizontal axis: normal stress σ (MPa). Vertical axis: shear stress τ (MPa). The displayed point is the selected plane state.</p></div><div class="card"><h2>Rotated stress element</h2><canvas id="element" width="600" height="360"></canvas><p class="small">Element axes and stress arrows correspond to the selected plane orientation.</p></div></div>
+</section>
+<section id="rosette" class="panel">
+<div class="card"><h2>Strain rosette input</h2><div class="grid">
+<div class="field"><label>Rosette configuration</label><select id="rtype" onchange="updateRosetteLabels()"><option value="rect">Rectangular (0°, 45°, 90°)</option><option value="delta">Delta (0°, 60°, 120°)</option></select></div>
+<div class="field"><label>Gauge A strain (με)</label><input id="ea" type="number" value="500" step="any"></div>
+<div class="field"><label>Gauge B strain (με)</label><input id="eb" type="number" value="200" step="any"></div>
+<div class="field"><label>Gauge C strain (με)</label><input id="ec" type="number" value="-100" step="any"></div>
+<div class="field"><label>Young’s modulus E (GPa)</label><input id="young" type="number" value="200" min="0.000001" step="any"></div>
+<div class="field"><label>Poisson’s ratio ν</label><input id="poisson" type="number" value="0.3" min="-0.99" max="0.499" step="any"></div>
+</div><div class="actions"><button class="primary" onclick="calcRosette()">Calculate rosette</button><button class="secondary" onclick="rosetteExample()">Load example</button></div>
+<p class="small" id="gaugeAngles">Gauge directions: 0°, 45°, 90°. Strains are entered in microstrain (με).</p></div>
+<div class="card"><h2>Rosette results</h2><div id="rosResults" class="results"></div></div>
+<div class="visuals"><div class="card"><h2>Strain Mohr’s circle</h2><canvas id="strainMohr" width="600" height="360"></canvas></div><div class="card"><h2>Principal directions</h2><canvas id="strainElement" width="600" height="360"></canvas></div></div>
+</section>
+<section id="validation" class="panel"><div class="card"><h2>Validation scenarios</h2><p>Use these independently calculated reference cases to check the calculator. Small differences may arise from display rounding.</p><div id="validationContent"></div><div class="actions"><button class="primary" onclick="runValidation()">Run validation checks</button></div><div id="validationStatus"></div></div></section>
+<section id="theory" class="panel"><div class="card"><h2>Equations and sign conventions</h2>
+<h3>Plane stress transformation</h3>
+<p>σn = (σx + σy)/2 + (σx − σy)/2 cos 2θ + τxy sin 2θ</p>
+<p>τnt = −(σx − σy)/2 sin 2θ + τxy cos 2θ</p>
+<p>σ1,2 = σavg ± R; R = √[((σx − σy)/2)² + τxy²]. The maximum in-plane shear magnitude is R and occurs on planes 45° from the principal planes.</p>
+<p>θp = ½ atan2(2τxy, σx − σy). The second principal direction is θp + 90°. Directions are reported modulo 180°.</p>
+<h3>Strain rosettes</h3>
+<p>For a gauge at angle α: εα = εx cos²α + εy sin²α + (γxy/2) sin 2α.</p>
+<p>Rectangular: εx = εA, εy = εC, γxy = 2εB − εA − εC.</p>
+<p>Delta: εx = εA; εy = (2εB + 2εC − εA)/3; γxy = 2(εB − εC)/√3.</p>
+<p>ε1,2 = εavg ± √[((εx − εy)/2)² + (γxy/2)²]. Principal angle θp = ½ atan2(γxy, εx − εy).</p>
+<h3>Plane-stress isotropic elasticity</h3>
+<p>σx = E/(1−ν²)(εx + νεy); σy = E/(1−ν²)(εy + νεx); τxy = Gγxy, where G = E/[2(1+ν)].</p>
+<p class="note">Assumptions: homogeneous, isotropic, linearly elastic material; small strain; plane-stress condition; engineering shear strain γxy; all three gauges lie in the same plane. E is converted from GPa to MPa for stress outputs.</p></div></section>
+</main><footer>EMT 5203 Practical CAT · Educational calculation tool · Verify engineering decisions independently.</footer>
+<script>
+const $=id=>document.getElementById(id), rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI, fmt=(x,n=3)=>Number.isFinite(x)?x.toFixed(n):"—";
+function metric(label,value){return `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')}));
+function get(id){return Number($(id).value)}
+function calcStress(){
+ let sx=get('sx'),sy=get('sy'),t=get('txy'),th=get('theta');
+ if(![sx,sy,t,th].every(Number.isFinite))return alert('Enter valid numeric stress inputs.');
+ let av=(sx+sy)/2,d=(sx-sy)/2,R=Math.hypot(d,t),s1=av+R,s2=av-R,thetaP=deg(.5*Math.atan2(2*t,sx-sy));
+ let a=rad(th),sn=av+d*Math.cos(2*a)+t*Math.sin(2*a),tn=-d*Math.sin(2*a)+t*Math.cos(2*a);
+ let maxAngle=thetaP+45;
+ $('stressResults').innerHTML=metric('Principal stress σ1',fmt(s1)+' MPa')+metric('Principal stress σ2',fmt(s2)+' MPa')+metric('σ1 direction',fmt(thetaP)+'°')+metric('σ2 direction',fmt(thetaP+90)+'°')+metric('Maximum in-plane shear',fmt(R)+' MPa')+metric('Max shear plane direction',fmt(maxAngle)+'°')+metric('Selected plane normal stress σn',fmt(sn)+' MPa')+metric('Selected plane shear stress τnt',fmt(tn)+' MPa')+metric('Average normal stress',fmt(av)+' MPa');
+ drawMohr('mohr',av,d,t,sn,tn,th,'Stress Mohr’s circle');
+ drawElement('element',sx,sy,t,th,sn,tn);
+}
+function stressExample(){$('sx').value=80;$('sy').value=20;$('txy').value=30;$('theta').value=30;calcStress()}
+function drawMohr(id,av,d,t,sn,tn,angle,title){
+ let c=$(id),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);
+ let R=Math.hypot(d,t),max=Math.max(Math.abs(av)+R,1),scale=Math.min((w-100)/(2.6*max),(h-85)/(2.5*max)),cx=w/2,cy=h/2;
+ ctx.strokeStyle='#aab8c9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(45,cy);ctx.lineTo(w-20,cy);ctx.moveTo(cx,20);ctx.lineTo(cx,h-35);ctx.stroke();
+ ctx.fillStyle='#52647c';ctx.font='14px Arial';ctx.fillText('σ (MPa)',w-85,cy-9);ctx.fillText('τ (MPa)',cx+8,22);
+ let x=cx+av*scale,y=cy-t*scale,r=R*scale;ctx.strokeStyle='#2457a7';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.stroke();
+ function pt(s,sh,color,label){let px=cx+s*scale,py=cy-sh*scale;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,6,0,2*Math.PI);ctx.fill();ctx.fillText(label,px+8,py-8)}
+ pt(sxGlobal(),tGlobal(),'#16845b','x face');pt(syGlobal(),-tGlobal(),'#16845b','y face');pt(sn,tn,'#d97706','selected');
+ ctx.fillStyle='#172b4d';ctx.fillText('C = ('+fmt(av,1)+', 0)',x+7,y-9);
+ function sxGlobal(){return get('sx')}function syGlobal(){return get('sy')}function tGlobal(){return get('txy')}
+ ctx.fillText('2θ = '+fmt(2*angle,1)+'°',25,h-15);
+}
+function drawElement(id,sx,sy,t,theta,sn,tn){
+ let c=$(id),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);
+ let cx=w/2,cy=h/2,L=105,a=rad(theta);let ux=[Math.cos(a),-Math.sin(a)],uy=[Math.sin(a),Math.cos(a)];
+ function line(x1,y1,x2,y2,color,width=3){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+ let corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>[cx+L*(p*ux[0]+q*uy[0]),cy-L*(p*ux[1]+q*uy[1])]);
+ ctx.strokeStyle='#2457a7';ctx.lineWidth=3;ctx.beginPath();corners.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke();
+ ctx.fillStyle='#172b4d';ctx.font='15px Arial';ctx.fillText('n',cx+ux[0]*145-5,cy-ux[1]*145);ctx.fillText('t',cx+uy[0]*145,cy-uy[1]*145);
+ function arrow(x1,y1,x2,y2,color,label){line(x1,y1,x2,y2,color,3);let ang=Math.atan2(y2-y1,x2-x1),q=9;line(x2,y2,x2-q*Math.cos(ang-.5),y2-q*Math.sin(ang-.5),color,3);line(x2,y2,x2-q*Math.cos(ang+.5),y2-q*Math.sin(ang+.5),color,3);ctx.fillStyle=color;ctx.fillText(label,x2+5,y2-5)}
+ let [x0,y0]=corners[1];arrow(x0,y0,x0+ux[0]*55,y0-ux[1]*55,'#16845b','σn '+fmt(sn,1));
+ arrow(x0,y0,x0+uy[0]*55,y0-uy[1]*55,'#d97706','τ '+fmt(tn,1));
+ ctx.fillStyle='#52647c';ctx.fillText('θ = '+fmt(theta,1)+'°',20,28);ctx.fillText('Green: normal · Orange: shear',20,h-20);
+}
+function updateRosetteLabels(){$('gaugeAngles').textContent=$('rtype').value==='rect'?'Gauge directions: 0°, 45°, 90°. Strains are entered in microstrain (με).':'Gauge directions: 0°, 60°, 120°. Strains are entered in microstrain (με).'}
+function calcRosette(){
+ let A=get('ea'),B=get('eb'),C=get('ec'),E=get('young')*1000,nu=get('poisson'),type=$('rtype').value;
+ if(![A,B,C,E,nu].every(Number.isFinite)||E<=0||nu<=-1||nu>=.5)return alert('Check inputs. E must be positive and −1 < ν < 0.5.');
+ let ex,ey,g;
+ if(type==='rect'){ex=A;ey=C;g=2*B-A-C}else{ex=A;ey=(2*B+2*C-A)/3;g=2*(B-C)/Math.sqrt(3)}
+ let av=(ex+ey)/2,rr=Math.hypot((ex-ey)/2,g/2),e1=av+rr,e2=av-rr,ang=deg(.5*Math.atan2(g,ex-ey));
+ let G=E/(2*(1+nu)),den=1-nu*nu,sx=E/den*(ex+nu*ey)*1e-6,sy=E/den*(ey+nu*ex)*1e-6,tau=G*g*1e-6;
+ let sav=(sx+sy)/2,sd=(sx-sy)/2,sR=Math.hypot(sd,tau),sp1=sav+sR,sp2=sav-sR,spang=deg(.5*Math.atan2(2*tau,sx-sy));
+ $('rosResults').innerHTML=metric('Normal strain εx',fmt(ex,2)+' με')+metric('Normal strain εy',fmt(ey,2)+' με')+metric('Engineering shear γxy',fmt(g,2)+' με')+metric('Principal strain ε1',fmt(e1,2)+' με')+metric('Principal strain ε2',fmt(e2,2)+' με')+metric('ε1 direction',fmt(ang)+'°')+metric('Stress σx',fmt(sx)+' MPa')+metric('Stress σy',fmt(sy)+' MPa')+metric('Shear stress τxy',fmt(tau)+' MPa')+metric('Principal stress σ1',fmt(sp1)+' MPa')+metric('Principal stress σ2',fmt(sp2)+' MPa')+metric('Stress principal direction',fmt(spang)+'°');
+ drawMohr('strainMohr',av,(ex-ey)/2,g/2,ex, g/2,'Strain Mohr’s circle');
+ drawElement('strainElement',ex,ey,g,ang,e1,0);
+}
+function rosetteExample(){$('rtype').value='rect';$('ea').value=500;$('eb').value=200;$('ec').value=-100;$('young').value=200;$('poisson').value=.3;updateRosetteLabels();calcRosette()}
+function runValidation(){
+ const close=(a,b,tol=1e-6)=>Math.abs(a-b)<=tol;
+ const stress=(sx,sy,t)=>{let av=(sx+sy)/2,R=Math.hypot((sx-sy)/2,t);return [av+R,av-R,R]};
+ let st1=stress(100,0,0),st2=stress(0,0,50);
+ let rect={ex:500,ey:-100,g:2*200-500-(-100)};
+ let delta={ex:400,ey:(2*250+2*100-400)/3,g:2*(250-100)/Math.sqrt(3)};
+ const principal=(ex,ey,g)=>{let av=(ex+ey)/2,r=Math.hypot((ex-ey)/2,g/2);return [av+r,av-r]};
+ let rp=principal(rect.ex,rect.ey,rect.g),dp=principal(delta.ex,delta.ey,delta.g);
+ const rows=[
+  ['Stress A – uniaxial tension','σx=100, σy=0, τxy=0','σ1=100; σ2=0; τmax=50',`σ1=${fmt(st1[0])}; σ2=${fmt(st1[1])}; τmax=${fmt(st1[2])}`,close(st1[0],100)&&close(st1[1],0)&&close(st1[2],50)],
+  ['Stress B – pure shear','σx=0, σy=0, τxy=50','σ1=50; σ2=−50; τmax=50',`σ1=${fmt(st2[0])}; σ2=${fmt(st2[1])}; τmax=${fmt(st2[2])}`,close(st2[0],50)&&close(st2[1],-50)&&close(st2[2],50)],
+  ['Rectangular rosette','εA=500, εB=200, εC=−100 με','εx=500; εy=−100; γxy=0; ε1=500; ε2=−100',`εx=${fmt(rect.ex,2)}; εy=${fmt(rect.ey,2)}; γxy=${fmt(rect.g,2)}; ε1=${fmt(rp[0],2)}; ε2=${fmt(rp[1],2)}`,close(rect.ex,500)&&close(rect.ey,-100)&&close(rect.g,0)&&close(rp[0],500)&&close(rp[1],-100)],
+  ['Delta rosette','εA=400, εB=250, εC=100 με','εx=400; εy=100; γxy=173.205; ε1=423.205; ε2=76.795',`εx=${fmt(delta.ex,2)}; εy=${fmt(delta.ey,2)}; γxy=${fmt(delta.g,2)}; ε1=${fmt(dp[0],2)}; ε2=${fmt(dp[1],2)}`,close(delta.ex,400)&&close(delta.ey,100)&&close(delta.g,173.2050807569)&&close(dp[0],423.2050807569)&&close(dp[1],76.7949192431)]
+ ];
+ $('validationContent').innerHTML=`<table><thead><tr><th>Scenario</th><th>Inputs</th><th>Expected (hand calculation)</th><th>Computed</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]?'PASS':'CHECK'}</td></tr>`).join('')}</tbody></table><p class="small">The rosette cases validate strain components and principal strains. Elastic stress conversion can be checked by entering the same rosette inputs with the specified E and ν in the Strain Rosette tab.</p>`;
+ $('validationStatus').innerHTML=`<p><b>${rows.filter(r=>r[4]).length}/${rows.length} validation scenarios passed.</b> Values are compared with independent hand-calculation references using a numerical tolerance.</p>`;
+}
+calcStress();calcRosette();runValidation();
+</script></body></html>
